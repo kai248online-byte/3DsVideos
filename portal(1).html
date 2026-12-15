@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3DsVideos</title>
+<style>
+html,body{margin:0;padding:0;background:#101820;color:#f2f5f7;font-family:Arial,sans-serif}
+body{max-width:760px;margin:0 auto;padding:12px}
+header{padding:14px 10px;text-align:center;background:#182b38;border:1px solid #294454}
+h1{margin:0;font-size:26px}
+header p{margin:7px 0 0;color:#c5d3dc;font-size:14px}
+main{padding:12px 0}
+#status{padding:10px;background:#1b2b35;border:1px solid #35505e;margin-bottom:12px;font-size:14px}
+.video{background:#182b38;border:1px solid #294454;padding:10px;margin:0 0 12px}
+.video h2{font-size:18px;margin:0 0 8px;overflow-wrap:anywhere}
+video{display:block;width:100%;max-height:360px;background:#000}
+.small{font-size:12px;color:#bdcbd3;margin-top:8px}
+button{background:#2676a5;color:#fff;border:0;padding:10px 14px;font-size:15px}
+footer{color:#9eafb9;font-size:12px;text-align:center;padding:16px}
+</style>
+</head>
+<body>
+<header>
+<h1>3DsVideos</h1>
+<p>Videos ansehen – einfach und übersichtlich</p>
+</header>
+<main>
+<div id="status">Die Videoliste wird geladen …</div>
+<div id="videos"></div>
+<button id="reload" type="button">Neu laden</button>
+<p class="small">Tipp: Für den New Nintendo 3DS sind MP4-Videos mit H.264-Video und AAC-Audio vorgesehen. Die tatsächliche Wiedergabe bitte auf dem Gerät testen.</p>
+</main>
+<footer>3DsVideos</footer>
+
+<script type="text/javascript">
+/*
+  HIER DEINE EIGENEN SUPABASE-DATEN EINTRAGEN:
+  Project URL: aus Supabase > Project Settings > API
+  Publishable key: aus Supabase > API Keys
+  Niemals den service_role- oder Secret-Key hier eintragen.
+*/
+var SUPABASE_URL = "DEINE_PROJECT_URL_HIER";
+var SUPABASE_KEY = "DEIN_PUBLISHABLE_KEY_HIER";
+var BUCKET = "videos";
+
+function byId(id){return document.getElementById(id);}
+function setStatus(message){byId("status").innerHTML = message;}
+function safeText(value){
+  var d=document.createElement("div");
+  d.appendChild(document.createTextNode(value == null ? "" : String(value)));
+  return d.innerHTML;
+}
+function publicVideoUrl(path){
+  var parts=String(path).split("/");
+  var i;
+  for(i=0;i<parts.length;i++){parts[i]=encodeURIComponent(parts[i]);}
+  return SUPABASE_URL.replace(/\/$/,"")+
+    "/storage/v1/object/public/"+BUCKET+"/"+parts.join("/");
+}
+function showVideos(rows){
+  var target=byId("videos");
+  target.innerHTML="";
+  if(!rows || rows.length===0){
+    setStatus("Noch keine freigegebenen Videos vorhanden.");
+    return;
+  }
+  setStatus(rows.length+" freigegebene(s) Video(s).");
+  var i,row,card,title,player,source;
+  for(i=0;i<rows.length;i++){
+    row=rows[i];
+    card=document.createElement("div");
+    card.className="video";
+    title=document.createElement("h2");
+    title.innerHTML=safeText(row.title || "Video");
+    player=document.createElement("video");
+    player.setAttribute("controls","controls");
+    player.setAttribute("preload","none");
+    player.setAttribute("playsinline","playsinline");
+    player.setAttribute("width","320");
+    player.setAttribute("height","240");
+    source=document.createElement("source");
+    source.setAttribute("src",publicVideoUrl(row.filename));
+    source.setAttribute("type","video/mp4");
+    player.appendChild(source);
+    card.appendChild(title);
+    card.appendChild(player);
+    target.appendChild(card);
+  }
+}
+function loadVideos(){
+  if(SUPABASE_URL.indexOf("https://")!==0 ||
+     SUPABASE_KEY.indexOf("DEIN_")===0){
+    setStatus("Bitte zuerst Project URL und Publishable Key oben im Code eintragen.");
+    return;
+  }
+  setStatus("Die Videoliste wird geladen …");
+  var xhr=new XMLHttpRequest();
+  var url=SUPABASE_URL.replace(/\/$/,"")+
+    "/rest/v1/videos?select=title,filename&approved=eq.true&order=created_at.desc";
+  xhr.open("GET",url,true);
+  xhr.setRequestHeader("apikey",SUPABASE_KEY);
+  xhr.setRequestHeader("Authorization","Bearer "+SUPABASE_KEY);
+  xhr.setRequestHeader("Accept","application/json");
+  xhr.onreadystatechange=function(){
+    if(xhr.readyState===4){
+      if(xhr.status>=200 && xhr.status<300){
+        try{showVideos(JSON.parse(xhr.responseText));}
+        catch(e){setStatus("Die Antwort der Datenbank konnte nicht gelesen werden.");}
+      }else{
+        setStatus("Fehler beim Laden (HTTP "+xhr.status+"). Prüfe URL, Key und Datenbank-Berechtigungen.");
+      }
+    }
+  };
+  xhr.onerror=function(){setStatus("Verbindungsfehler. Bitte Internetverbindung prüfen.");};
+  xhr.send(null);
+}
+byId("reload").onclick=loadVideos;
+loadVideos();
+</script>
+</body>
+</html>
